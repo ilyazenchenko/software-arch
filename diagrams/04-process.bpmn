@@ -1,0 +1,507 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_OCT" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmn-js" exporterVersion="17.0.0">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="АРМ врача-офтальмолога: анализ ОКТ" processRef="Process_OCT" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_OCT" name="Загрузка и анализ ОКТ-исследования" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Doctor" name="Врач-офтальмолог">
+        <bpmn:flowNodeRef>StartEvent_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Login</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Select</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Source</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Upload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Manual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Feedback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Done</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Web" name="Веб-АРМ">
+        <bpmn:flowNodeRef>End_Denied</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FileError</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_QualityWarn</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Backend" name="Backend">
+        <bpmn:flowNodeRef>Gateway_Access</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Quality</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Preprocess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_InferenceOK</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Postprocess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Send</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_SendOK</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Inference" name="Inference Service (GPU)">
+        <bpmn:flowNodeRef>Task_Inference</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_External" name="PACS / МИС">
+        <bpmn:flowNodeRef>Task_FromPacs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ToMis</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_1" name="Начало">
+      <bpmn:outgoing>Flow_Start_Login</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Login" name="Открыть АРМ и войти">
+      <bpmn:incoming>Flow_Start_Login</bpmn:incoming>
+      <bpmn:outgoing>Flow_Login_Access</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Access" name="Доступ разрешён?" default="Flow_Access_Denied">
+      <bpmn:incoming>Flow_Login_Access</bpmn:incoming>
+      <bpmn:outgoing>Flow_Access_Denied</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Access_Select</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Denied" name="Отказ в доступе">
+      <bpmn:incoming>Flow_Access_Denied</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_Select" name="Выбрать пациента и исследование">
+      <bpmn:incoming>Flow_Access_Select</bpmn:incoming>
+      <bpmn:outgoing>Flow_Select_Source</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Source" name="Источник исследования?" default="Flow_Source_File">
+      <bpmn:incoming>Flow_Select_Source</bpmn:incoming>
+      <bpmn:outgoing>Flow_Source_File</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Source_Pacs</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_FromPacs" name="Передать исследование из PACS">
+      <bpmn:incoming>Flow_Source_Pacs</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pacs_Valid</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Upload" name="Загрузить файл снимка">
+      <bpmn:incoming>Flow_Source_File</bpmn:incoming>
+      <bpmn:incoming>Flow_FileError_Retry</bpmn:incoming>
+      <bpmn:incoming>Flow_QualityWarn_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_Upload_Valid</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Valid" name="Формат и целостность корректны?" default="Flow_Valid_FileError">
+      <bpmn:incoming>Flow_Upload_Valid</bpmn:incoming>
+      <bpmn:incoming>Flow_Pacs_Valid</bpmn:incoming>
+      <bpmn:outgoing>Flow_Valid_FileError</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Valid_Quality</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_FileError" name="Сообщить об ошибке, запросить другой файл">
+      <bpmn:incoming>Flow_Valid_FileError</bpmn:incoming>
+      <bpmn:outgoing>Flow_FileError_Retry</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Quality" name="Качество снимка достаточно?" default="Flow_Quality_Warn">
+      <bpmn:incoming>Flow_Valid_Quality</bpmn:incoming>
+      <bpmn:outgoing>Flow_Quality_Warn</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Quality_Preprocess</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_QualityWarn" name="Рекомендовать повторную съёмку или другой снимок">
+      <bpmn:incoming>Flow_Quality_Warn</bpmn:incoming>
+      <bpmn:outgoing>Flow_QualityWarn_Retry</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Preprocess" name="Препроцессинг, обезличивание и постановка в очередь">
+      <bpmn:incoming>Flow_Quality_Preprocess</bpmn:incoming>
+      <bpmn:outgoing>Flow_Preprocess_Inference</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Inference" name="Инференс VLM: локализация и подсказка">
+      <bpmn:incoming>Flow_Preprocess_Inference</bpmn:incoming>
+      <bpmn:outgoing>Flow_Inference_Check</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_InferenceOK" name="Инференс успешен?" default="Flow_Inference_Manual">
+      <bpmn:incoming>Flow_Inference_Check</bpmn:incoming>
+      <bpmn:outgoing>Flow_Inference_Manual</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Inference_Postprocess</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Postprocess" name="Постобработка: пороги и пометки">
+      <bpmn:incoming>Flow_Inference_Postprocess</bpmn:incoming>
+      <bpmn:outgoing>Flow_Postprocess_Review</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Manual" name="Сформировать заключение вручную">
+      <bpmn:incoming>Flow_Inference_Manual</bpmn:incoming>
+      <bpmn:outgoing>Flow_Manual_Save</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Review" name="Просмотреть overlay и подсказку">
+      <bpmn:incoming>Flow_Postprocess_Review</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Decide</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Decide" name="Принять, отредактировать или отклонить">
+      <bpmn:incoming>Flow_Review_Decide</bpmn:incoming>
+      <bpmn:outgoing>Flow_Decide_Save</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Save" name="Сохранить заключение с версиями и аудитом">
+      <bpmn:incoming>Flow_Decide_Save</bpmn:incoming>
+      <bpmn:incoming>Flow_Manual_Save</bpmn:incoming>
+      <bpmn:outgoing>Flow_Save_Send</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Send" name="Отправить заключение в МИС">
+      <bpmn:incoming>Flow_Save_Send</bpmn:incoming>
+      <bpmn:incoming>Flow_SendOK_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_Send_ToMis</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_ToMis" name="Принять заключение в МИС">
+      <bpmn:incoming>Flow_Send_ToMis</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToMis_Check</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_SendOK" name="Отправка успешна?" default="Flow_SendOK_Retry">
+      <bpmn:incoming>Flow_ToMis_Check</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendOK_Retry</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SendOK_Feedback</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Feedback" name="Оставить обратную связь (опционально)">
+      <bpmn:incoming>Flow_SendOK_Feedback</bpmn:incoming>
+      <bpmn:outgoing>Flow_Feedback_End</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_Done" name="Завершено">
+      <bpmn:incoming>Flow_Feedback_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Login" sourceRef="StartEvent_1" targetRef="Task_Login" />
+    <bpmn:sequenceFlow id="Flow_Login_Access" sourceRef="Task_Login" targetRef="Gateway_Access" />
+    <bpmn:sequenceFlow id="Flow_Access_Denied" name="нет" sourceRef="Gateway_Access" targetRef="End_Denied" />
+    <bpmn:sequenceFlow id="Flow_Access_Select" name="да" sourceRef="Gateway_Access" targetRef="Task_Select" />
+    <bpmn:sequenceFlow id="Flow_Select_Source" sourceRef="Task_Select" targetRef="Gateway_Source" />
+    <bpmn:sequenceFlow id="Flow_Source_File" name="файл" sourceRef="Gateway_Source" targetRef="Task_Upload" />
+    <bpmn:sequenceFlow id="Flow_Source_Pacs" name="PACS" sourceRef="Gateway_Source" targetRef="Task_FromPacs" />
+    <bpmn:sequenceFlow id="Flow_Upload_Valid" sourceRef="Task_Upload" targetRef="Gateway_Valid" />
+    <bpmn:sequenceFlow id="Flow_Pacs_Valid" sourceRef="Task_FromPacs" targetRef="Gateway_Valid" />
+    <bpmn:sequenceFlow id="Flow_Valid_FileError" name="нет" sourceRef="Gateway_Valid" targetRef="Task_FileError" />
+    <bpmn:sequenceFlow id="Flow_FileError_Retry" name="повторить" sourceRef="Task_FileError" targetRef="Task_Upload" />
+    <bpmn:sequenceFlow id="Flow_Valid_Quality" name="да" sourceRef="Gateway_Valid" targetRef="Gateway_Quality" />
+    <bpmn:sequenceFlow id="Flow_Quality_Warn" name="нет" sourceRef="Gateway_Quality" targetRef="Task_QualityWarn" />
+    <bpmn:sequenceFlow id="Flow_QualityWarn_Retry" name="повторить" sourceRef="Task_QualityWarn" targetRef="Task_Upload" />
+    <bpmn:sequenceFlow id="Flow_Quality_Preprocess" name="да" sourceRef="Gateway_Quality" targetRef="Task_Preprocess" />
+    <bpmn:sequenceFlow id="Flow_Preprocess_Inference" sourceRef="Task_Preprocess" targetRef="Task_Inference" />
+    <bpmn:sequenceFlow id="Flow_Inference_Check" sourceRef="Task_Inference" targetRef="Gateway_InferenceOK" />
+    <bpmn:sequenceFlow id="Flow_Inference_Manual" name="нет / таймаут" sourceRef="Gateway_InferenceOK" targetRef="Task_Manual" />
+    <bpmn:sequenceFlow id="Flow_Inference_Postprocess" name="да" sourceRef="Gateway_InferenceOK" targetRef="Task_Postprocess" />
+    <bpmn:sequenceFlow id="Flow_Postprocess_Review" sourceRef="Task_Postprocess" targetRef="Task_Review" />
+    <bpmn:sequenceFlow id="Flow_Review_Decide" sourceRef="Task_Review" targetRef="Task_Decide" />
+    <bpmn:sequenceFlow id="Flow_Decide_Save" sourceRef="Task_Decide" targetRef="Task_Save" />
+    <bpmn:sequenceFlow id="Flow_Manual_Save" sourceRef="Task_Manual" targetRef="Task_Save" />
+    <bpmn:sequenceFlow id="Flow_Save_Send" sourceRef="Task_Save" targetRef="Task_Send" />
+    <bpmn:sequenceFlow id="Flow_Send_ToMis" sourceRef="Task_Send" targetRef="Task_ToMis" />
+    <bpmn:sequenceFlow id="Flow_ToMis_Check" sourceRef="Task_ToMis" targetRef="Gateway_SendOK" />
+    <bpmn:sequenceFlow id="Flow_SendOK_Retry" name="нет" sourceRef="Gateway_SendOK" targetRef="Task_Send" />
+    <bpmn:sequenceFlow id="Flow_SendOK_Feedback" name="да" sourceRef="Gateway_SendOK" targetRef="Task_Feedback" />
+    <bpmn:sequenceFlow id="Flow_Feedback_End" sourceRef="Task_Feedback" targetRef="End_Done" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="3065" height="750" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Doctor_di" bpmnElement="Lane_Doctor" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="3035" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Web_di" bpmnElement="Lane_Web" isHorizontal="true">
+        <dc:Bounds x="70" y="190" width="3035" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Backend_di" bpmnElement="Lane_Backend" isHorizontal="true">
+        <dc:Bounds x="70" y="340" width="3035" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Inference_di" bpmnElement="Lane_Inference" isHorizontal="true">
+        <dc:Bounds x="70" y="490" width="3035" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_External_di" bpmnElement="Lane_External" isHorizontal="true">
+        <dc:Bounds x="70" y="640" width="3035" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="128" y="98" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="70" y="138" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Login_di" bpmnElement="Task_Login">
+        <dc:Bounds x="230" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Access_di" bpmnElement="Gateway_Access" isMarkerVisible="true">
+        <dc:Bounds x="422" y="392" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="370" y="444" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Denied_di" bpmnElement="End_Denied">
+        <dc:Bounds x="128" y="248" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="60" y="198" width="170" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Select_di" bpmnElement="Task_Select">
+        <dc:Bounds x="530" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Source_di" bpmnElement="Gateway_Source" isMarkerVisible="true">
+        <dc:Bounds x="722" y="92" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="660" y="42" width="170" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FromPacs_di" bpmnElement="Task_FromPacs">
+        <dc:Bounds x="830" y="675" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Upload_di" bpmnElement="Task_Upload">
+        <dc:Bounds x="830" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Valid_di" bpmnElement="Gateway_Valid" isMarkerVisible="true">
+        <dc:Bounds x="1022" y="392" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="970" y="444" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FileError_di" bpmnElement="Task_FileError">
+        <dc:Bounds x="1130" y="225" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Quality_di" bpmnElement="Gateway_Quality" isMarkerVisible="true">
+        <dc:Bounds x="1172" y="392" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1120" y="444" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_QualityWarn_di" bpmnElement="Task_QualityWarn">
+        <dc:Bounds x="1280" y="225" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Preprocess_di" bpmnElement="Task_Preprocess">
+        <dc:Bounds x="1280" y="375" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Inference_di" bpmnElement="Task_Inference">
+        <dc:Bounds x="1430" y="525" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_InferenceOK_di" bpmnElement="Gateway_InferenceOK" isMarkerVisible="true">
+        <dc:Bounds x="1622" y="392" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1570" y="444" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Postprocess_di" bpmnElement="Task_Postprocess">
+        <dc:Bounds x="1730" y="375" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Manual_di" bpmnElement="Task_Manual">
+        <dc:Bounds x="1730" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Review_di" bpmnElement="Task_Review">
+        <dc:Bounds x="1880" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Decide_di" bpmnElement="Task_Decide">
+        <dc:Bounds x="2030" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Save_di" bpmnElement="Task_Save">
+        <dc:Bounds x="2180" y="375" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Send_di" bpmnElement="Task_Send">
+        <dc:Bounds x="2330" y="375" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ToMis_di" bpmnElement="Task_ToMis">
+        <dc:Bounds x="2480" y="675" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_SendOK_di" bpmnElement="Gateway_SendOK" isMarkerVisible="true">
+        <dc:Bounds x="2672" y="392" width="46" height="46" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2540" y="444" width="140" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Feedback_di" bpmnElement="Task_Feedback">
+        <dc:Bounds x="2780" y="75" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Done_di" bpmnElement="End_Done">
+        <dc:Bounds x="2978" y="98" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2920" y="138" width="150" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Login_di" bpmnElement="Flow_Start_Login">
+        <di:waypoint x="162" y="115" />
+        <di:waypoint x="230" y="115" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Login_Access_di" bpmnElement="Flow_Login_Access">
+        <di:waypoint x="360" y="115" />
+        <di:waypoint x="384" y="115" />
+        <di:waypoint x="384" y="415" />
+        <di:waypoint x="422" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Access_Denied_di" bpmnElement="Flow_Access_Denied">
+        <di:waypoint x="422" y="415" />
+        <di:waypoint x="406" y="415" />
+        <di:waypoint x="406" y="478" />
+        <di:waypoint x="145" y="478" />
+        <di:waypoint x="145" y="282" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="326" y="387" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Access_Select_di" bpmnElement="Flow_Access_Select">
+        <di:waypoint x="468" y="415" />
+        <di:waypoint x="492" y="415" />
+        <di:waypoint x="492" y="115" />
+        <di:waypoint x="530" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="452" y="369" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Select_Source_di" bpmnElement="Flow_Select_Source">
+        <di:waypoint x="660" y="115" />
+        <di:waypoint x="722" y="115" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Source_File_di" bpmnElement="Flow_Source_File">
+        <di:waypoint x="768" y="115" />
+        <di:waypoint x="830" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="769" y="87" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Source_Pacs_di" bpmnElement="Flow_Source_Pacs">
+        <di:waypoint x="768" y="115" />
+        <di:waypoint x="792" y="115" />
+        <di:waypoint x="792" y="715" />
+        <di:waypoint x="830" y="715" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="752" y="69" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Upload_Valid_di" bpmnElement="Flow_Upload_Valid">
+        <di:waypoint x="960" y="115" />
+        <di:waypoint x="984" y="115" />
+        <di:waypoint x="984" y="415" />
+        <di:waypoint x="1022" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Pacs_Valid_di" bpmnElement="Flow_Pacs_Valid">
+        <di:waypoint x="960" y="715" />
+        <di:waypoint x="998" y="715" />
+        <di:waypoint x="998" y="415" />
+        <di:waypoint x="1022" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Valid_FileError_di" bpmnElement="Flow_Valid_FileError">
+        <di:waypoint x="1068" y="415" />
+        <di:waypoint x="1092" y="415" />
+        <di:waypoint x="1092" y="265" />
+        <di:waypoint x="1130" y="265" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1052" y="387" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FileError_Retry_di" bpmnElement="Flow_FileError_Retry">
+        <di:waypoint x="1130" y="265" />
+        <di:waypoint x="1114" y="265" />
+        <di:waypoint x="1114" y="328" />
+        <di:waypoint x="895" y="328" />
+        <di:waypoint x="895" y="155" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1151" y="307" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Valid_Quality_di" bpmnElement="Flow_Valid_Quality">
+        <di:waypoint x="1068" y="415" />
+        <di:waypoint x="1172" y="415" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1088" y="369" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Quality_Warn_di" bpmnElement="Flow_Quality_Warn">
+        <di:waypoint x="1218" y="415" />
+        <di:waypoint x="1242" y="415" />
+        <di:waypoint x="1242" y="265" />
+        <di:waypoint x="1280" y="265" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1202" y="387" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_QualityWarn_Retry_di" bpmnElement="Flow_QualityWarn_Retry">
+        <di:waypoint x="1280" y="265" />
+        <di:waypoint x="1264" y="265" />
+        <di:waypoint x="1264" y="312" />
+        <di:waypoint x="911" y="312" />
+        <di:waypoint x="911" y="155" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1301" y="307" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Quality_Preprocess_di" bpmnElement="Flow_Quality_Preprocess">
+        <di:waypoint x="1218" y="415" />
+        <di:waypoint x="1280" y="415" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1219" y="369" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Preprocess_Inference_di" bpmnElement="Flow_Preprocess_Inference">
+        <di:waypoint x="1410" y="415" />
+        <di:waypoint x="1418" y="415" />
+        <di:waypoint x="1418" y="565" />
+        <di:waypoint x="1430" y="565" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Inference_Check_di" bpmnElement="Flow_Inference_Check">
+        <di:waypoint x="1560" y="565" />
+        <di:waypoint x="1584" y="565" />
+        <di:waypoint x="1584" y="415" />
+        <di:waypoint x="1622" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Inference_Manual_di" bpmnElement="Flow_Inference_Manual">
+        <di:waypoint x="1668" y="415" />
+        <di:waypoint x="1692" y="415" />
+        <di:waypoint x="1692" y="115" />
+        <di:waypoint x="1730" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1652" y="387" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Inference_Postprocess_di" bpmnElement="Flow_Inference_Postprocess">
+        <di:waypoint x="1668" y="415" />
+        <di:waypoint x="1730" y="415" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1669" y="369" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Postprocess_Review_di" bpmnElement="Flow_Postprocess_Review">
+        <di:waypoint x="1860" y="415" />
+        <di:waypoint x="1868" y="415" />
+        <di:waypoint x="1868" y="115" />
+        <di:waypoint x="1880" y="115" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Decide_di" bpmnElement="Flow_Review_Decide">
+        <di:waypoint x="2010" y="115" />
+        <di:waypoint x="2030" y="115" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Decide_Save_di" bpmnElement="Flow_Decide_Save">
+        <di:waypoint x="2160" y="115" />
+        <di:waypoint x="2168" y="115" />
+        <di:waypoint x="2168" y="415" />
+        <di:waypoint x="2180" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Manual_Save_di" bpmnElement="Flow_Manual_Save">
+        <di:waypoint x="1860" y="115" />
+        <di:waypoint x="1884" y="115" />
+        <di:waypoint x="1884" y="415" />
+        <di:waypoint x="2180" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Save_Send_di" bpmnElement="Flow_Save_Send">
+        <di:waypoint x="2310" y="415" />
+        <di:waypoint x="2330" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Send_ToMis_di" bpmnElement="Flow_Send_ToMis">
+        <di:waypoint x="2460" y="415" />
+        <di:waypoint x="2468" y="415" />
+        <di:waypoint x="2468" y="715" />
+        <di:waypoint x="2480" y="715" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToMis_Check_di" bpmnElement="Flow_ToMis_Check">
+        <di:waypoint x="2610" y="715" />
+        <di:waypoint x="2634" y="715" />
+        <di:waypoint x="2634" y="415" />
+        <di:waypoint x="2672" y="415" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SendOK_Retry_di" bpmnElement="Flow_SendOK_Retry">
+        <di:waypoint x="2695" y="438" />
+        <di:waypoint x="2695" y="478" />
+        <di:waypoint x="2395" y="478" />
+        <di:waypoint x="2395" y="455" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2705" y="444" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SendOK_Feedback_di" bpmnElement="Flow_SendOK_Feedback">
+        <di:waypoint x="2718" y="415" />
+        <di:waypoint x="2742" y="415" />
+        <di:waypoint x="2742" y="115" />
+        <di:waypoint x="2780" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2702" y="369" width="88" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Feedback_End_di" bpmnElement="Flow_Feedback_End">
+        <di:waypoint x="2910" y="115" />
+        <di:waypoint x="2978" y="115" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

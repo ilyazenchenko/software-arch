@@ -1,0 +1,91 @@
+@startuml
+title Доменная модель — ключевые сущности
+
+skinparam shadowing false
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 11
+hide circle
+skinparam classAttributeIconSize 0
+
+class Patient {
+  +id
+  +externalId
+  +displayName
+}
+
+class Study {
+  +id
+  +studyDate
+  +status
+  +source
+}
+
+class Series {
+  +id
+  +seriesNumber
+}
+
+class Image {
+  +id
+  +storageKey
+  +checksum
+  +qualityScore
+}
+
+class Finding {
+  +id
+  +type
+  +bbox
+  +confidence
+}
+
+class DiagnosticHint {
+  +id
+  +text
+  +promptVersion
+}
+
+class Conclusion {
+  +id
+  +version
+  +status
+  +signedAt
+}
+
+class Feedback {
+  +id
+  +errorType
+  +comment
+}
+
+class ModelVersion {
+  +id
+  +adapterUri
+  +status
+}
+
+class User {
+  +id
+  +fullName
+  +role
+}
+
+class AuditEvent {
+  +id
+  +action
+  +timestamp
+  +hash
+}
+
+Patient "1" -- "*" Study
+Study "1" -- "*" Series
+Series "1" -- "*" Image
+Image "1" -- "*" Finding
+Study "1" -- "1" DiagnosticHint
+Study "1" -- "*" Conclusion
+Conclusion "*" -- "1" User : автор
+Finding "1" -- "*" Feedback
+Image "*" -- "1" ModelVersion : инференс
+AuditEvent ..> User : актор
+
+@enduml

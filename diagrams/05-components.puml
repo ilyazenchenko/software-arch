@@ -1,0 +1,117 @@
+@startuml
+title UML-диаграмма компонентов — АРМ врача-офтальмолога
+
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 11
+skinparam linetype ortho
+top to bottom direction
+
+actor "Врач-офтальмолог" as Doctor
+actor "Заведующий\nотделением" as Head
+actor "ML-инженер" as MLE
+actor "Администратор" as Admin
+
+package "Presentation" {
+  component "Web SPA\n(веб-АРМ)" as SPA
+  component "OCT Viewer\n(overlay, зум)" as Viewer
+  component "Report Editor\n(заключение)" as Editor
+  component "Admin Console" as AdminUI
+}
+
+package "Access" {
+  component "API Gateway / BFF" as GW
+  component "Identity & Access\n(Keycloak, OIDC)" as IAM
+}
+
+package "Domain services" {
+  component "Study Service" as Study
+  component "Report Service" as Report
+  component "Feedback Service" as Feedback
+  component "Audit Service" as Audit
+}
+
+package "Processing" {
+  component "Ingestion &\nPreprocessing" as Ingest
+  component "Inference\nOrchestrator" as Orch
+}
+
+package "ML" {
+  component "Model Serving\n(VLM + LoRA)" as Serving
+  component "Model Registry" as Registry
+  component "Evaluation Runner" as Eval
+}
+
+package "Integration" {
+  component "PACS Adapter\n(DICOM)" as PacsAdapter
+  component "MIS Adapter\n(HL7 FHIR)" as MisAdapter
+}
+
+package "Data" {
+  database "PostgreSQL" as DB
+  database "Object Storage\n(MinIO/S3)" as S3
+  queue "Redis\n(очередь, кэш)" as Redis
+  database "Model Artifact\nStorage" as MAS
+}
+
+package "Cross-cutting" {
+  component "Observability\n(метрики, логи)" as Obs
+  component "Backup" as Backup
+}
+
+node "PACS" as ExtPacs
+node "МИС / ЕГИСЗ" as ExtMis
+
+Doctor --> SPA
+Doctor --> Viewer
+Head --> SPA
+MLE --> Registry
+MLE --> Eval
+Admin --> AdminUI
+AdminUI --> GW
+
+SPA --> GW : REST/JSON
+SPA --> Viewer
+SPA --> Editor
+GW --> IAM : OIDC
+GW --> Study
+GW --> Report
+GW --> Feedback
+GW --> Audit
+
+Study --> DB
+Study --> S3
+Study --> PacsAdapter : DICOM
+
+Report --> DB
+Report --> Study
+Report --> MisAdapter : FHIR
+
+Feedback --> DB
+Audit --> DB
+
+Ingest --> S3
+Ingest --> Study
+Ingest --> DB
+
+Orch --> Redis
+Orch --> Serving : gRPC/REST
+
+Serving --> Registry : загрузка адаптера
+Serving --> MAS
+Serving --> Audit
+
+Eval --> Registry
+Eval --> S3
+
+PacsAdapter --> ExtPacs : DICOM 11112
+MisAdapter --> ExtMis : HTTPS
+
+Obs ..> GW
+Obs ..> Serving
+Backup ..> DB
+Backup ..> S3
+
+@enduml

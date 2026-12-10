@@ -1,0 +1,87 @@
+@startuml
+title UML-диаграмма развёртывания — АРМ врача-офтальмолога
+
+skinparam shadowing false
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 11
+top to bottom direction
+
+node "Рабочая станция врача" as WS {
+  artifact "Браузер\n(HTTPS-клиент)" as Browser
+}
+
+node "DMZ" as DMZ {
+  node "Reverse Proxy / WAF\n(nginx)" as RP
+}
+
+node "Зона приложений (on-prem)" as APP {
+  node "Кластер приложений\n(Kubernetes / Docker Compose)" as K8s {
+    artifact "API Gateway / BFF" as API
+    artifact "Study / Report /\nFeedback / Audit" as Svc
+    artifact "Ingestion workers" as Ingest
+    artifact "Inference Orchestrator" as Orch
+    artifact "Keycloak" as IAM
+    database "Redis" as Redis
+  }
+}
+
+node "GPU-зона" as GPU {
+  node "Inference node\n(NVIDIA L4/A10)" as NodeGPU {
+    artifact "Model Serving\nVLM + LoRA" as Serving
+  }
+}
+
+node "Зона данных" as DATA {
+  database "PostgreSQL\n(HA)" as DB
+  database "MinIO / S3" as S3
+  database "Backup storage" as Backup
+}
+
+node "Зона интеграций" as INT {
+  artifact "PACS Adapter" as PacsA
+  artifact "MIS Adapter" as MisA
+}
+
+node "ML-зона" as MLZ {
+  artifact "Model Registry" as Registry
+  artifact "Evaluation Runner" as Eval
+  artifact "CI/CD" as CICD
+}
+
+node "Мониторинг" as MON {
+  artifact "Prometheus / Grafana" as Prom
+}
+
+node "PACS" as ExtPacs
+node "МИС / ЕГИСЗ" as ExtMis
+
+Browser --> RP : HTTPS 443
+RP --> API : HTTPS
+
+API --> Svc
+API --> IAM
+
+Svc --> DB : 5432
+Svc --> S3 : 9000
+
+Ingest --> S3
+Orch --> Redis : 6379
+Orch --> Serving : gRPC 8500
+
+Serving --> DB
+Serving --> S3
+
+PacsA --> ExtPacs : DICOM 11112
+MisA --> ExtMis : HTTPS
+
+Registry --> S3
+Eval --> Registry
+CICD --> Registry
+
+Prom ..> K8s
+Prom ..> NodeGPU
+
+Backup ..> DB
+Backup ..> S3
+
+@enduml

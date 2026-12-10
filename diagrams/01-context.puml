@@ -1,0 +1,29 @@
+@startuml
+title Диаграмма контекста — АРМ врача-офтальмолога
+
+skinparam shadowing false
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 12
+left to right direction
+
+actor "Врач-офтальмолог" as Doctor
+actor "Заведующий\nотделением" as Head
+actor "ML-инженер" as MLE
+actor "Администратор" as Admin
+actor "Пациент\n(косвенный)" as Patient
+
+component "АРМ врача-офтальмолога\n(анализ ОКТ)" as ARM
+
+node "PACS" as PACS
+node "МИС / ЕГИСЗ" as MIS
+
+Doctor --> ARM : загрузка и разбор
+Head --> ARM : контроль качества
+MLE --> ARM : версии модели
+Admin --> ARM : доступы, интеграции
+Patient ..> ARM : данные (опосредованно)
+
+ARM <--> PACS : DICOM
+ARM <--> MIS : HL7 FHIR / API
+
+@enduml
